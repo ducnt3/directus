@@ -29,6 +29,7 @@ export function useAutoSave(
 		collection,
 		debounceMs = AUTO_SAVE_DEBOUNCE_MS,
 	} = options;
+
 	const serverStore = useServerStore();
 	const collectionsStore = useCollectionsStore();
 	const notificationsStore = useNotificationsStore();
