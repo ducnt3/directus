@@ -12,6 +12,7 @@ export const AUTO_SAVE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
 export interface UseAutoSaveOptions {
 	currentVersion: Ref<ContentVersionMaybeNew | null>;
 	updateVersionsAllowed: Ref<boolean>;
+	createVersionsAllowed: Ref<boolean>;
 	collection: Ref<string>;
 	debounceMs?: number;
 }
@@ -21,13 +22,23 @@ export function useAutoSave(
 	saveCallback: (forceNewRevision: boolean) => Promise<void>,
 	options: UseAutoSaveOptions,
 ) {
-	const { currentVersion, updateVersionsAllowed, collection, debounceMs = AUTO_SAVE_DEBOUNCE_MS } = options;
+	const {
+		currentVersion,
+		updateVersionsAllowed,
+		createVersionsAllowed,
+		collection,
+		debounceMs = AUTO_SAVE_DEBOUNCE_MS,
+	} = options;
 	const serverStore = useServerStore();
 	const collectionsStore = useCollectionsStore();
 	const notificationsStore = useNotificationsStore();
 	const { t } = useI18n();
 
-	const enabled = computed(() => currentVersion.value !== null && updateVersionsAllowed.value);
+	// An unsaved version ('+') is created by the first save, so it needs Create instead of item-specific Update
+	const enabled = computed(() => {
+		if (currentVersion.value === null) return false;
+		return currentVersion.value.id === '+' ? createVersionsAllowed.value : updateVersionsAllowed.value;
+	});
 
 	const currentVersionDateUpdated = computed(() => {
 		const v = currentVersion.value;

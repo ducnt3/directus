@@ -34,6 +34,7 @@ vi.mock('@/stores/notifications', () => ({
 
 function setup(opts?: {
 	enabled?: boolean;
+	createEnabled?: boolean;
 	debounceMs?: number;
 	currentVersionDateUpdated?: string | null;
 	saveCallback?: (forceNewRevision: boolean) => Promise<void>;
@@ -43,6 +44,7 @@ function setup(opts?: {
 
 	const currentVersion = ref<any>({ id: 'v1', key: 'draft', date_updated: dateUpdated });
 	const updateVersionsAllowed = ref(opts?.enabled ?? true);
+	const createVersionsAllowed = ref(opts?.createEnabled ?? false);
 	const collection = ref('articles');
 
 	const saveCallback = vi.fn(opts?.saveCallback ?? (async () => undefined));
@@ -53,12 +55,13 @@ function setup(opts?: {
 		useAutoSave(edits, saveCallback, {
 			currentVersion,
 			updateVersionsAllowed,
+			createVersionsAllowed,
 			collection,
 			debounceMs: opts?.debounceMs,
 		}),
 	)!;
 
-	return { edits, currentVersion, updateVersionsAllowed, saveCallback, scope, ...api };
+	return { edits, currentVersion, updateVersionsAllowed, createVersionsAllowed, saveCallback, scope, ...api };
 }
 
 beforeEach(() => {
@@ -74,6 +77,32 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
+});
+
+describe('unsaved version permissions', () => {
+	it('autosaves a new version with Create permission when item Update is denied', async () => {
+		const { edits, currentVersion, saveCallback } = setup({ enabled: false, createEnabled: true });
+		currentVersion.value = { id: '+', key: 'draft' };
+		edits.value = { title: 'a' };
+		await flushDebounce();
+		expect(saveCallback).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not autosave an existing version with only Create permission', async () => {
+		const { edits, saveCallback } = setup({ enabled: false, createEnabled: true });
+		edits.value = { title: 'a' };
+		await flushDebounce();
+		expect(saveCallback).not.toHaveBeenCalled();
+	});
+
+	it('uses Update permission once the version has a real id', async () => {
+		const { edits, currentVersion, saveCallback } = setup({ enabled: false, createEnabled: true });
+		currentVersion.value = { id: '+', key: 'draft' };
+		currentVersion.value = { id: 'v1', key: 'draft' };
+		edits.value = { title: 'a' };
+		await flushDebounce();
+		expect(saveCallback).not.toHaveBeenCalled();
+	});
 });
 
 async function flushDebounce(ms = AUTO_SAVE_DEBOUNCE_MS) {

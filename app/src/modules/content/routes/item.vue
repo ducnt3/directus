@@ -381,6 +381,7 @@ const {
 } = useAutoSave(edits, autoSave, {
 	currentVersion,
 	updateVersionsAllowed,
+	createVersionsAllowed,
 	collection,
 });
 
